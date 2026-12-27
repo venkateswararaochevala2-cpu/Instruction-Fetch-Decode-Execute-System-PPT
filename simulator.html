@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instruction Cycle Lab · 4-bit CPU</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="topbar"><div class="brand"><span class="chip">▦</span><div><strong>Instruction Cycle Lab</strong><small>COMPUTER ORGANIZATION & ARCHITECTURE</small></div></div><div class="top-right"><a href="index.html" class="pill" style="color:#47dfb5;text-decoration:none">← Presentation</a><span class="pill">CPU_Simple.cv</span><span class="pill">4-bit CPU</span></div></header>
+<main>
+<section class="hero"><div><p class="eyebrow">INTERACTIVE CIRCUIT SIMULATOR</p><h1>Fetch, Decode &amp; Execute</h1><p class="muted">Follow an instruction through the registers, control unit and ALU, one clock edge at a time.</p></div><span id="status" class="status"><i></i> Ready</span></section>
+<section class="controlbar panel"><div class="commands"><button id="run" class="primary">▶ Run</button><button id="pause">Ⅱ Pause</button><button id="step">⇥ Next Step</button><button id="reset">↻ Reset</button></div><div class="speed"><label for="speed">Clock speed</label><input type="range" id="speed" min="250" max="1800" step="50" value="900"><span id="speedValue">900 ms</span></div><div class="clock"><span id="clockLamp"></span> CLK <b id="ticks">0</b></div></section>
+<section class="stages" aria-label="Instruction cycle"><article id="stageFetch"><span class="stage-icon">01</span><div><strong>Fetch · T0</strong><small>IR ← selected instruction</small></div><span class="stage-dot"></span></article><article id="stageDecode"><span class="stage-icon">02</span><div><strong>Decode · T1</strong><small>B ← operand</small></div><span class="stage-dot"></span></article><article id="stageExecute"><span class="stage-icon">03</span><div><strong>Execute · T2</strong><small>ACC ← Y; PC ← PC + 1</small></div><span class="stage-dot"></span></article></section>
+<section class="registers" id="registers"></section>
+<div class="workspace">
+<aside class="panel program"><div class="panel-head"><div><p class="eyebrow">PROGRAM INPUT</p><h2>Instruction memory</h2></div><span class="tag">16 × 8</span></div>
+<div class="segmented"><button id="romMode" class="selected">ROM program</button><button id="manualMode">Manual input</button></div>
+<div class="builder"><label>Instruction <select id="opcode"></select></label><label>Operand <input id="operand" type="number" value="5" min="0" max="15"></label></div>
+<div class="encoding"><label class="small muted" for="rawByte">8-bit instruction (binary)</label><input id="rawByte" class="raw-byte" inputmode="numeric" maxlength="8" pattern="[01]{8}" aria-label="Raw 8-bit binary instruction"><div id="encodingBits"></div><small id="encodingInfo"></small></div>
+<div class="builder"><label>Address <select id="address"></select></label><button id="write" class="accent">Write to ROM</button></div><div class="program-actions"><button id="loadDemo">Restore original ROM</button><button id="applyManual">Set manual byte</button></div>
+<p id="inputMessage" class="small muted" aria-live="polite">Select a ROM row to edit it.</p>
+<div class="memory-scroll"><table><thead><tr><th>PC</th><th>Binary</th><th>Instruction</th></tr></thead><tbody id="rom"></tbody></table></div></aside>
+<section class="panel datapath"><div class="panel-head"><div><p class="eyebrow">LIVE ARCHITECTURE</p><h2>CPU datapath</h2></div><span class="tag"><i class="legend-dot"></i> Active signal</span></div><div class="diagram-scroll"><svg id="diagram" viewBox="0 0 1000 545" role="img" aria-label="Live CPU datapath with PC, ROM, instruction register, control unit, B register, accumulator, ALU, multiplexers and carry latch"></svg></div><div class="explain" aria-live="polite"><div id="actionTitle">Ready for the clock</div><p id="actionDetail">Reset clears all registers and timing flip-flops. The first clock primes T0.</p></div>
+<div id="transfers" class="transfers"></div><div class="signals"><h3>Control signals</h3><div id="signals" class="signal-grid"></div></div></section>
+</div>
+<div class="detail-grid">
+<section class="panel"><div class="panel-head"><div><p class="eyebrow">EXECUTION DETAIL</p><h2>4-bit Arithmetic Logic Unit</h2></div><span id="aluOp" class="tag">LOAD</span></div><div id="aluSummary" class="alu-summary"></div><div id="aluDetail"></div><div class="result-mux"><h3>8-to-1 result multiplexer</h3><div class="diagram-scroll"><svg id="aluDiagram" viewBox="0 0 690 340" role="img" aria-label="ALU functional units feeding the result multiplexer"></svg></div><div id="muxInputs" class="mux-inputs"></div><p id="muxExplanation" class="small muted"></p></div></section>
+<section class="panel"><div class="panel-head"><div><p class="eyebrow">CONTROL & TIMING</p><h2>Control unit</h2></div><span class="tag">D flip-flops</span></div><div id="timing"></div><h3>3-to-8 instruction decoder</h3><div id="decoder" class="decoder"></div><div id="controlExplanation" class="note"></div><h3>Register transfer log</h3><div id="log" class="log" aria-live="polite"></div></section>
+</div>
+<section class="panel gate-panel"><div class="panel-head"><div><p class="eyebrow">CIRCUIT FUNDAMENTALS</p><h2>Inside the full adder</h2></div><label>Inspect bit <select id="inspectBit"><option value="0">0 (LSB)</option><option value="1">1</option><option value="2">2</option><option value="3">3 (MSB)</option></select></label></div><p class="muted">Two half adders and an OR gate form each of the four ripple-carry stages in the original ALU.</p><div class="diagram-scroll"><svg id="gateDiagram" viewBox="0 0 950 265" role="img" aria-label="Full adder made of two XOR, two AND and one OR gate"></svg></div><div id="gateValues" class="gate-values"></div></section>
+<footer>Based on CPU_Simple.cv · Main / Fetch_Unit / Control_Unit / ALU / Full_Adder <span>All registers are unsigned, 4-bit unless marked otherwise.</span></footer>
+</main>
+</body></html>
