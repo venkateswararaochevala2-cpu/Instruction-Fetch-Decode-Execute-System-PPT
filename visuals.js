@@ -60,16 +60,21 @@ function executeDiagram(){
  'Execution: B and accumulator feed ALU; result and carry MUXs select hold or load on EXEC');
 }
 function aluMuxDiagram(r){
- const w=710,h=302,rows=names.slice(0,8),ys=rows.map((_,i)=>17+i*35);
+ const rows=names.slice(0,8),ys=rows.map((_,i)=>9+i*26);
  let wires='',boxes='';
- for(let i=0;i<8;i++){const y=ys[i];wires+=line('M224 '+(y+14)+'H300',i===r.op);boxes+=block(8,y,216,28,bin(i,3)+' · '+rows[i]+'   '+bin(r.choices[i]),'',i===r.op);}
- wires+=line('M410 151H485',true)+line('M320 298V275',true,true);
- return diagram(w,h,wires+boxes+'<path class="diagram-box box-on" d="M300 17L410 95V207L300 290Z"/>'+label(353,148,'8 → 1','diagram-label')+label(353,166,'MUX','diagram-label')+block(485,118,210,66,'Y · '+names[r.op],bin(r.y)+'  =  '+r.y,true)+label(415,287,'OP '+bin(r.op,3),'annotation'),'Eight ALU operation inputs, result multiplexer, selected output');
+ for(let i=0;i<8;i++){const y=ys[i];wires+=line('M278 '+(y+11)+'H345',i===r.op);boxes+=block(10,y,268,22,bin(i,3)+' · '+rows[i]+'   '+bin(r.choices[i]),'',i===r.op);}
+ wires+=line('M478 111H565',true)+line('M380 232V198',true,true);
+ return diagram(850,238,wires+boxes+'<path class="diagram-box box-on" d="M345 9L478 72V150L345 215Z"/>'+label(410,105,'8 → 1','diagram-label')+label(410,124,'Result MUX','diagram-label')+block(565,80,270,64,'Y · '+names[r.op],bin(r.y)+'  =  '+r.y,true)+label(461,230,'OP '+bin(r.op,3),'annotation'),'Eight ALU operation inputs, result multiplexer, selected output');
 }
 function dffDiagram(){
- const s=cpu.signals(),d=decode(cpu.ir);
- return diagram(690,185,
- [['T0',cpu.t0,+(!(cpu.t0||cpu.t1||cpu.halted))],['T1',cpu.t1,cpu.t0],['T2',cpu.t2,+(cpu.t1&&!d.halt)],['HALTED',cpu.halted,+(cpu.halted||(cpu.t1&&d.halt))]].map(([n,q,next],i)=>{let x=12+i*171;return line('M'+(x+5)+' 52H'+(x+28),!!next)+line('M'+(x+128)+' 52H'+(x+151),!!q)+line('M'+(x+78)+' 126V102',true,true)+block(x+28,28,100,74,n+' · DFF','Q = '+q,!!q)+label(x+7,41,'D '+next,'annotation')+label(x+151,41,'Q '+q,'annotation')+label(x+78,146,'CLK ↑','annotation');}).join('')+label(345,170,'Every rising edge copies each D input into Q.','annotation'), 'Four timing flip-flops and their actual next-state D and Q values');
+ const d=decode(cpu.ir);
+ return diagram(900,158,
+ [['T0',cpu.t0,+(!(cpu.t0||cpu.t1||cpu.halted))],['T1',cpu.t1,cpu.t0],['T2',cpu.t2,+(cpu.t1&&!d.halt)],['HALTED',cpu.halted,+(cpu.halted||(cpu.t1&&d.halt))]].map(([n,q,next],i)=>{
+  const x=8+i*222;
+  return line('M'+(x+8)+' 55H'+(x+31),!!next)+line('M'+(x+184)+' 55H'+(x+205),!!q)+
+   line('M'+(x+107)+' 112V86',true,true)+block(x+31,24,153,62,n+' · DFF','Q = '+q,!!q)+
+   label(x+13,42,'D '+next,'annotation')+label(x+202,42,'Q '+q,'annotation')+label(x+107,129,'CLK ↑','annotation');
+ }).join('')+label(450,150,'Every rising edge copies each D input into Q.','annotation'), 'Four timing flip-flops and their actual next-state D and Q values');
 }
 function rippleDiagram(r){
  const trend=r.rows;
