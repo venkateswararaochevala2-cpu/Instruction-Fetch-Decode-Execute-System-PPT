@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const bin = (n, width=4) => n.toString(2).padStart(width,"0");
 const names = ["LOAD","ADD","SUB","AND","OR","XOR","SHL","SHR","HALT"];
-const demo = [5,20,34,96,89,72,54,112,24,128,0,0,0,0,0,0];
+const demo = [...CIRCUIT_DATA.rom];
 let rom = [...demo], manual = false, manualByte = 5, timer = null;
 let cpu, history, last, changed;
 const decode = byte => ({opcode:byte>>4, op:(byte>>4)&7, operand:byte&15, halt:!!(byte&128)});
@@ -82,8 +82,13 @@ function updateState(){
   $("run").disabled=!!timer||!!cpu.halted;$("pause").disabled=!timer;$("step").disabled=!!cpu.halted;
   $("ticks").textContent=cpu.tick;
   for(const [id,on] of [["stageFetch",s.t0],["stageDecode",s.t1],["stageExecute",s.exec]])$(id).classList.toggle("active",!!on);
-  $("registers").innerHTML=[["pc","Program counter",4],["ir","Instruction register",8],["b","B register",4],["acc","Accumulator",4],["carry","Carry flag",1]].map(([key,label,width])=>'<article class="register-card '+(changed.includes(key)?"changed":"")+'"><header>'+label+' <span>'+width+' bit</span></header><strong>'+bin(cpu[key],width)+'</strong><small>Decimal '+cpu[key]+(key==="acc"?" · display "+String(cpu[key]).padStart(2,"0"):"")+'</small></article>').join("");
-  $("signals").innerHTML=[["T0 FETCH",s.t0],["T1 DECODE",s.t1],["EXEC",s.exec],["SUB",s.sub],["ARITH",s.arith],["OP",bin(s.op,3)],["HALTED",s.halted]].map(([label,val])=>'<div class="signal '+((typeof val==="number"&&val)?"on ":"")+(label==="HALTED"?"halt":"")+'">'+label+'<b>'+val+'</b></div>').join("");
+  $("registers").innerHTML=[["pc","Program counter",4],["ir","Instruction register",8],["b","B register",4],["acc","Accumulator",4],["carry","Carry flag",1]].map(([key,label,width])=>'<article class="register-card '+(changed.includes(key)?"changed":"")+'"><header>'+label+' <span>'+width+' bit</span></header><strong>'+bin(cpu[key],width)+'</strong><small>Decimal '+cpu[key]+(key==="acc"?" · display "+displayDigits(cpu[key]).text:"")+'</small></article>').join("");
+  const leds=[["FETCH",s.t0,false],["DECODE",s.t1,false],["EXECUTE",s.exec,false],["HALT",s.halted,true],["CARRY",cpu.carry,true]];
+  $("signals").innerHTML=leds.map(([label,val,red])=>'<div class="signal physical-led '+(val?"on ":"")+(red?"halt":"")+'"><span class="led-dot"></span>'+label+'<b>'+val+'</b></div>').join("");
+  const d=decode(cpu.ir), r=alu(cpu.acc,cpu.b,d.op);
+  const nets=[["OPC",bin(d.opcode)],["OPD",bin(d.operand)],["B",bin(cpu.b)],["ACC",bin(cpu.acc)],["ALU_Y",bin(r.y)],["ALU_C",r.carry],["CAR",cpu.carry],["SUB",s.sub],["ARITH",s.arith],["OP",bin(s.op,3)]];
+  $("tunnelReadouts").innerHTML=nets.map(([label,value])=>'<div class="signal"><span>'+label+'</span><b>'+value+'</b></div>').join("");
+  $("modeReadout").textContent="AUTO "+Number(!!timer)+" · RESET 0 · MANUAL "+Number(manual)+" · INSTR "+bin(manualByte,8);
   $("actionTitle").textContent=last.title;$("actionDetail").textContent=last.detail;
   $("log").innerHTML=history.length?history.map(e=>'<div><span>CLK '+e.tick+'</span> · '+e.title+'</div>').join(""):"Clock edges will appear here.";
   $("romMode").classList.toggle("selected",!manual);$("manualMode").classList.toggle("selected",manual);
@@ -98,65 +103,96 @@ function schematic(target){
   function dot(x,y,on=false){svg.append(svgEl("circle",{cx:x,cy:y,r:3,class:"node"+(on?" on":"")}));}
   function box(x,y,w,h,label,value,sub,on=false){
     svg.append(svgEl("rect",{x,y,width:w,height:h,rx:7,class:"component"+(on?" on":"")}));
-    txt(x+w/2,y+19,label);if(value!==null)txt(x+w/2,y+40,value,"value");if(sub)txt(x+w/2,y+h-7,sub,"sub");
+    txt(x+w/2,y+19,label);if(value!==null)txt(x+w/2,y+Math.min(40,h-(sub?22:10)),value,"value");if(sub)txt(x+w/2,y+h-7,sub,"sub");
   }
   function mux(x,y,w,h,label,val,on){svg.append(svgEl("path",{d:"M"+x+" "+y+" L"+(x+w)+" "+(y+10)+" L"+(x+w)+" "+(y+h-10)+" L"+x+" "+(y+h)+" Z",class:"component"+(on?" on":"")}));txt(x+w/2,y+h/2-3,label);txt(x+w/2,y+h/2+12,val,"sub");}
   return {svg,txt,wire,dot,box,mux};
 }
 function drawDatapath(){
-  const {txt,wire,dot,box,mux}=schematic("diagram"),s=signals(),d=decode(cpu.ir),r=alu(cpu.acc,cpu.b,d.op);
-  const f=!!s.t0,t=!!s.t1,e=!!s.exec;
-  txt(30,23,"FETCH UNIT","sub","start");txt(600,151,"CONTROL UNIT","sub","start");txt(30,295,"EXECUTE AND STORE","sub","start");
-  // Return path and data buses are drawn before all components.
-  wire([[145,73],[190,73]],f);wire([[145,73],[165,73],[165,141],[190,141]],e);dot(165,73,f);
-  wire([[290,141],[310,141],[310,174],[20,174],[20,154],[48,154]],e);
-  wire([[145,73],[165,73],[165,115],[32,115],[32,135],[48,135]],!e);
-  wire([[123,145],[145,145],[145,107]],e);
-  wire([[290,73],[325,73],[325,116],[348,116]],f&&!manual);
-  wire([[320,207],[335,207],[335,137],[348,137]],f&&manual);
-  wire([[418,127],[450,127],[450,88],[477,88]],f);
-  wire([[560,73],[590,73]],f);wire([[690,73],[705,73],[705,31],[467,31],[467,55],[477,55]],!f);wire([[690,73],[720,73]],t);
-  wire([[720,73],[720,51],[760,51]],t);
-  wire([[720,73],[720,131],[760,131]],t);dot(720,73,t);
-  wire([[838,131],[940,131],[940,286],[108,286],[108,320]],t);
-  wire([[838,51],[910,51],[910,188],[698,188]],t);
-  wire([[600,188],[545,188],[545,215],[525,215],[525,107]],f,true);
-  wire([[650,222],[650,262],[160,262],[160,357],[155,357]],t,true);
-  wire([[682,222],[682,281],[698,281],[698,403]],e,true);
-  wire([[698,202],[860,202],[860,270],[85,270],[85,167]],e,true);
-  wire([[648,222],[648,252],[390,252],[390,320]],s.sub||s.arith,true);
-  wire([[155,357],[180,357],[180,340],[205,340]],t);
-  wire([[305,340],[330,340],[330,372],[355,372]],e);
-  wire([[305,340],[315,340],[315,412],[48,412],[48,383],[70,383]],!t);
-  wire([[635,357],[663,357],[663,367],[680,367]],e);
-  wire([[750,367],[780,367]],e);
-  wire([[890,367],[925,367],[925,470],[315,470],[315,390],[355,390]],e);dot(925,367,e);
-  wire([[925,470],[925,507],[665,507],[665,390],[680,390]],!e);
-  wire([[635,410],[650,410],[650,445],[680,445]],e);
-  wire([[750,445],[780,445]],e);
-  wire([[890,445],[950,445],[950,532],[658,532],[658,459],[680,459]],!e);
-  wire([[890,367],[940,367]],e);
-  box(25,39,120,68,"PC · DFF",bin(cpu.pc),"4-bit address",f||e);
-  box(190,39,100,68,"ROM",bin(rom[cpu.pc],8),"16 × 8",f&&!manual);
-  box(190,114,100,56,"+ 0001",bin((cpu.pc+1)&15),"4-bit adder",e);
-  mux(48,123,75,44,"PC MUX",String(s.exec),e);
-  box(210,184,110,47,"MANUAL",bin(manualByte,8),"",f&&manual);
-  mux(348,95,70,64,"Source",manual?"1":"0",f);
-  mux(477,45,83,62,"IR MUX",String(s.t0),f);
-  box(590,39,100,68,"IR · DFF",bin(cpu.ir,8),"8-bit",f);
-  box(760,25,78,52,"Opcode",bin(d.opcode),"",t);
-  box(760,105,78,52,"Operand",bin(d.operand),"",t);
-  box(600,164,98,58,"Timing / CU",bin(s.op,3),"T0 / T1 / EXEC",f||t||e);
-  txt(395,184,"MANUAL select","sub");txt(575,26,"IR feedback · 8 bits","sub");txt(810,244,"control bus","sub");
-  mux(70,320,85,76,"B MUX",String(s.t1),t);
-  box(205,306,100,68,"B · DFF",bin(cpu.b),"4-bit",t);
-  box(355,320,280,115,"ALU · 4-bit",bin(r.y),names[d.op]+" · result MUX / arithmetic / logic",e);
-  txt(370,368,"B","sub");txt(370,403,"A","sub");txt(620,350,"Y","sub");txt(619,415,"C","sub");txt(465,310,"SUB / ARITH / OP","sub");
-  mux(680,345,70,65,"ACC MUX",String(s.exec),e);
-  box(780,333,110,68,"ACC · DFF",bin(cpu.acc),"Result = "+cpu.acc,e);
-  mux(680,428,70,48,"C MUX",String(s.exec),e);
-  box(780,414,110,61,"CARRY · DFF",String(cpu.carry),"1 bit",e);
-  txt(480,463,"ACC feedback bus · 4 bits","sub");txt(820,520,"CARRY feedback · 1 bit","sub");txt(958,360,"OUT","sub");
+  const {svg,txt,wire,dot,box,mux}=schematic("diagram"),s=signals(),d=decode(cpu.ir),r=alu(cpu.acc,cpu.b,d.op);
+  const f=!!s.t0,t=!!s.t1,e=!!s.exec,digits=displayDigits(cpu.acc);
+  svg.setAttribute("viewBox","0 0 1000 610");
+  function group(x,y,w,h,title){
+    svg.append(svgEl("rect",{x,y,width:w,height:h,rx:9,class:"schematic-section"}));
+    txt(x+12,y+20,title,"section-title","start");
+  }
+  function tunnel(x,y,w,label,value,on=false){
+    svg.append(svgEl("rect",{x,y,width:w,height:40,rx:5,class:"tunnel "+(on?"on":"")}));
+    txt(x+w/2,y+14,label,"tunnel-name");
+    txt(x+w/2,y+30,String(value),"tunnel-value");
+  }
+  function registerRow(y,label,inputName,input,selectName,load,stored,outName,width){
+    const mid=y+28;
+    // The hold input receives Q feedback, and input 1 receives the named data tunnel.
+    wire([[128,mid],[145,mid],[145,y+40],[157,y+40]],!!load);
+    wire([[257,mid],[274,mid]],!!load);
+    wire([[394,mid],[411,mid],[423,mid]],!!load);
+    dot(411,mid,!load);
+    wire([[411,mid],[411,y-10],[142,y-10],[142,y+17],[157,y+17]],!load);
+    tunnel(20,y+8,108,inputName,bin(input,width),!!load);
+    mux(157,y-1,100,58,"MUX",selectName+" "+Number(load),!!load);
+    box(274,y+1,120,55,label,bin(stored,width),width+"-bit DFF",!!load);
+    tunnel(423,y+8,72,outName,bin(stored,width),!!load);
+  }
+  group(7,8,235,228,"A. INPUTS");
+  group(250,8,742,228,"B. FETCH AND DECODE");
+  group(7,246,660,356,"C. EXECUTE AND STORE");
+  group(675,246,317,356,"D. OUTPUT");
+  box(19,36,210,57,"CLK / CLOCK MUX",timer?"CLOCK":"CLK","AUTO "+Number(!!timer),!!timer);
+  tunnel(20,103,98,"RST","0",false);
+  tunnel(130,103,98,"MAN",Number(manual),manual);
+  tunnel(20,155,208,"INSTR",bin(manualByte,8),manual&&f);
+  txt(124,220,"Matching labels = same signal","sub");
+  // Fetch subcircuit gives PC and IR. IR is split into the OPC/OPD tunnels.
+  box(262,36,130,57,"PC",bin(cpu.pc),"Fetch Unit",e);
+  box(262,101,130,57,"ROM / INSTR",bin(manual?manualByte:rom[cpu.pc],8),manual?"MAN 1":"MAN 0",f);
+  box(409,36,133,57,"IR",bin(cpu.ir,8),"8-bit register",f);
+  wire([[327,93],[327,101]],f&&!manual);
+  wire([[392,129],[400,129],[400,65],[409,65]],f);
+  wire([[542,65],[555,65]],t);
+  box(555,36,105,57,"Splitter","4 + 4","",t);
+  wire([[660,56],[668,56],[668,55],[680,55]],t);
+  wire([[660,75],[668,75],[668,118],[680,118]],t);
+  tunnel(680,35,110,"OPD",bin(d.operand),t);
+  tunnel(680,98,110,"OPC",bin(d.opcode),t);
+  wire([[790,118],[803,118],[803,73],[815,73]],t);
+  box(815,36,164,72,"Control unit",bin(s.op,3),"OP · "+names[d.op],t||e||f);
+  txt(897,124,"T0 · T1 · EXEC · HALT","sub");
+  tunnel(816,137,77,"SUB",s.sub,!!s.sub);
+  tunnel(902,137,77,"ARITH",s.arith,!!s.arith);
+  tunnel(263,179,131,"CLK / RST",timer?"AUTO 1":"AUTO 0",!!timer);
+  tunnel(410,179,132,"T0",s.t0,f);
+  tunnel(554,179,132,"T1",s.t1,t);
+  tunnel(700,179,132,"EXEC",s.exec,e);
+  tunnel(847,179,132,"HALT",s.halted,!!s.halted);
+  // Three register lanes match the updated Main circuit's B, accumulator and carry DFFs.
+  registerRow(285,"B register","OPD",d.operand,"T1",t,cpu.b,"B",4);
+  registerRow(381,"Accumulator","ALU_Y",r.y,"EXEC",e,cpu.acc,"ACC",4);
+  registerRow(477,"Carry flag","ALU_C",r.carry,"EXEC",e,cpu.carry,"CAR",1);
+  box(509,285,146,252,"ALU",bin(r.y),"",e);
+  txt(582,348,"A = ACC "+bin(cpu.acc),"sub");txt(582,371,"B = "+bin(cpu.b),"sub");
+  txt(582,399,"SUB "+s.sub+"   ARITH "+s.arith,"sub");
+  txt(582,422,"OP "+bin(s.op,3)+" · "+names[d.op],"sub");
+  tunnel(521,447,122,"ALU_Y",bin(r.y),e);
+  tunnel(521,491,122,"ALU_C",r.carry,e);
+  txt(337,582,"CLK and RST feed all three D flip-flops. Matching tunnels route ALU_Y, ALU_C, ACC, B and CAR.","sub");
+  // The revised physical outputs are PC, IR, RESULT, two decimal displays and five LEDs.
+  box(689,278,289,59,"RESULT (binary)",bin(cpu.acc),"ACC tunnel",e);
+  wire([[834,337],[834,348],[808,348],[808,359]],e);
+  box(753,359,110,60,"EEPROM",bin(digits.byte,8),"Decimal lookup",e);
+  wire([[863,388],[878,388]],e);
+  box(878,359,100,60,"Displays",digits.text,"DECIMAL",e);
+  svg.append(svgEl("circle",{cx:718,cy:376,r:12,class:"circuit-led "+(cpu.carry?"on ":"")+"red"}));
+  txt(718,399,"CARRY","sub");txt(718,413,String(cpu.carry),"tunnel-value");
+  txt(833,451,"EXECUTION STATE LEDS","sub");
+  const lights=[["FETCH",s.t0,false],["DECODE",s.t1,false],["EXECUTE",s.exec,false],["HALT",s.halted,true]];
+  lights.forEach(([name,on,red],i)=>{
+    const x=718+i*76,y=480;
+    svg.append(svgEl("circle",{cx:x,cy:y,r:12,class:"circuit-led "+(on?"on ":"")+(red?"red":"")}));
+    txt(x,y+25,name,"sub");txt(x,y+40,String(on),"tunnel-value");
+  });
+  txt(833,565,"T0 · T1 · EXEC · HALT","sub");
+
 }
 function drawALU(){
   const d=decode(cpu.ir), r=last.calculation||alu(cpu.acc,cpu.b,d.op);
@@ -239,7 +275,7 @@ function renderTransfers(){
     ["ACC",cpu.acc,s.exec?r.y:cpu.acc,4,s.exec],
     ["CARRY",cpu.carry,s.exec?r.carry:cpu.carry,1,s.exec]
   ];
-  $("transfers").innerHTML='<h3>Register D inputs · next rising edge</h3><div class="transfer-grid">'+list.map(([name,q,d,width,load])=>'<div class="transfer '+(load?"loading":"")+'"><strong>'+name+' <small>'+width+'-bit DFF</small></strong><span>Q '+bin(q,width)+'</span><span class="transfer-arrow">→</span><span>D '+bin(d,width)+'</span><small>MUX '+Number(load)+' · '+(load?"Load":"Hold")+'</small></div>').join("")+'</div><p class="small muted">PC adder: '+bin(cpu.pc)+' + 0001 = '+bin((cpu.pc+1)&15)+' (4-bit sum). EEPROM decimal display: '+bin(cpu.acc)+' → '+String(cpu.acc).padStart(2,"0")+' (two BCD nibbles '+bin(Math.floor(cpu.acc/10))+' '+bin(cpu.acc%10)+').</p>';
+  $("transfers").innerHTML='<h3>Register D inputs · next rising edge</h3><div class="transfer-grid">'+list.map(([name,q,d,width,load])=>'<div class="transfer '+(load?"loading":"")+'"><strong>'+name+' <small>'+width+'-bit DFF</small></strong><span>Q '+bin(q,width)+'</span><span class="transfer-arrow">→</span><span>D '+bin(d,width)+'</span><small>MUX '+Number(load)+' · '+(load?"Load":"Hold")+'</small></div>').join("")+'</div><p class="small muted">PC adder: '+bin(cpu.pc)+' + 0001 = '+bin((cpu.pc+1)&15)+' (4-bit sum). EEPROM decimal display: '+bin(cpu.acc)+' → '+displayDigits(cpu.acc).text+' (two BCD nibbles '+bin(displayDigits(cpu.acc).tens)+' '+bin(displayDigits(cpu.acc).ones)+').</p>';
 }
 function render(){updateState();renderMemory();drawDatapath();drawALU();drawControl();renderTransfers();}
 $("opcode").innerHTML=Array.from({length:16},(_,i)=>'<option value="'+i+'">'+(i<9?names[i]:"HALT ("+bin(i)+")")+' · '+bin(i)+'</option>').join("");
@@ -258,3 +294,16 @@ $("manualMode").onclick=()=>{manual=true;$("inputMessage").textContent="Fetch re
 $("loadDemo").onclick=()=>{rom=[...demo];manual=false;loadEditor(0);$("inputMessage").textContent="Original CircuitVerse ROM restored.";render();};
 $("inspectBit").onchange=drawALU;
 reset();renderBuilder();
+
+// View the source circuit as drawn from its original pin locations and tunnel names.
+function showArchive(name){
+  if(!CIRCUIT_DATA.subcircuits.includes(name))return;
+  $("archiveDiagram").src=name+".svg";
+  $("archiveDiagram").alt=name+" in "+CIRCUIT_DATA.file;
+  $("archiveFull").href=name+".svg";
+  $("archiveTitle").textContent=name;
+  for(const button of $("archiveTabs").querySelectorAll("button"))button.classList.toggle("selected",button.dataset.circuit===name);
+}
+$("archiveTabs").innerHTML=CIRCUIT_DATA.subcircuits.map(name=>'<button type="button" data-circuit="'+name+'">'+name+'</button>').join("");
+$("archiveTabs").onclick=e=>{const button=e.target.closest("[data-circuit]");if(button)showArchive(button.dataset.circuit);};
+showArchive("Main");

@@ -1,6 +1,6 @@
 const bin=(n,w=4)=>Number(n).toString(2).padStart(w,'0');
 const names=['LOAD','ADD','SUB','AND','OR','XOR','SHL','SHR','HALT'];
-const original=[5,20,34,96,89,72,54,112,24,128,0,0,0,0,0,0];
+const original=[...(typeof CIRCUIT_DATA !== "undefined" ? CIRCUIT_DATA : require("./circuit-data.js")).rom];
 const shortProgram=[5,19,128,...Array(13).fill(0)];
 const decode=byte=>({opcode:byte>>4,op:(byte>>4)&7,operand:byte&15,halt:!!(byte&128)});
 function alu(a,b,op){

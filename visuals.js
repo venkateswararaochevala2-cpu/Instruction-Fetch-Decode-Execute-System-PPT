@@ -19,16 +19,30 @@ function cycleFlow(){
  'Live flowchart showing the instruction cycle and HALT decision');
 }
 function systemFlow(){
- const s=cpu.signals(),d=decode(cpu.ir),active=!!(s.t0||s.t1||s.exec);
- return diagram(720,266,
- line('M157 74H199',!!s.t0)+line('M356 74H399',!!s.t1)+line('M556 74H598',!!s.exec)+
- line('M82 104V206H204',!!active,true)+line('M260 104V151H236V173',!!s.t1)+line('M319 173V140H307V104',!!s.t0||!!s.t1,true)+
- line('M350 198H477V104',!!s.exec,true)+line('M515 104V158H607V183',!!s.exec)+line('M347 104V130H650V183',false)+
- block(7,44,150,60,'Input',cpu.manual?'INSTR · manual':'ROM · program',!!s.t0)+block(199,44,157,60,'Fetch / Decode',bin(cpu.ir,8),!!(s.t0||s.t1))+
- block(399,44,157,60,'Execute / Store','ACC '+bin(cpu.acc),!!s.exec)+block(598,44,114,60,'Output',String(cpu.acc).padStart(2,'0'),!!s.exec)+
- block(204,173,146,50,'Control signals',s.t0?'T0':s.t1?'T1':s.exec?'EXEC':cpu.halted?'HALTED':'Ready',active,'control-box')+
- block(550,183,162,50,'Data monitor','PC '+cpu.pc+' · B '+cpu.b,false)+label(246,143,'Opcode','annotation')+label(333,134,'T0 / T1','annotation')+label(414,190,'EXEC / OP','annotation')+label(112,196,'CLK / RESET','annotation')+label(581,151,'ACC bus','annotation')+label(620,122,'IR / B bus','annotation'),
- 'System block diagram with data buses and control signals');
+ const s=cpu.signals(),d=decode(cpu.ir),r=alu(cpu.acc,cpu.b,d.op);
+ const section=(x,y,w,h,title)=>'<rect class="system-section" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="8"/>'+label(x+w/2,y+18,title,'diagram-label');
+ const stage=s.t0?'FETCH':s.t1?'DECODE':s.exec?'EXECUTE':s.halted?'HALT':'READY';
+ return diagram(900,304,
+ section(6,6,220,139,'A · INPUTS')+section(236,6,658,139,'B · FETCH AND DECODE')+
+ section(6,155,610,143,'C · EXECUTE AND STORE')+section(626,155,268,143,'D · OUTPUT')+
+ block(16,33,200,44,'CLK · AUTO '+Number(auto||!!timer),'MAN '+Number(cpu.manual)+' · RST '+Number(resetHeld),!!s.t0)+
+ block(16,85,200,44,'INSTR',bin(cpu.manualByte,8),cpu.manual&&!!s.t0)+
+ block(247,33,128,44,'PC',bin(cpu.pc),!!s.exec)+block(247,85,128,44,'IR',bin(cpu.ir,8),!!s.t0)+
+ line('M375 107H392V79H409',!!s.t1)+block(409,57,144,44,'Splitter','8 → 4 + 4',!!s.t1)+
+ line('M553 70H568V55H581',!!s.t1)+line('M553 90H568V107H581',!!s.t1)+
+ block(581,33,128,44,'OPD',bin(d.operand),!!s.t1)+block(581,85,128,44,'OPC',bin(d.opcode),!!s.t1)+
+ line('M709 107H719V55H726',!!s.t1)+block(726,33,158,44,'Control unit',stage,!!(s.t0||s.t1||s.exec),'control-box')+
+ label(805,100,'T0 · T1 · EXEC · HALT','annotation')+label(805,120,'SUB · ARITH · OP '+bin(s.op,3),'annotation')+
+ block(17,183,169,44,'OPD → B register',bin(cpu.b),!!s.t1)+block(17,239,169,44,'ALU_C → CAR',String(cpu.carry),!!s.exec)+
+ block(214,183,190,100,'ALU · '+names[d.op],'ALU_Y '+bin(r.y),!!s.exec)+
+ label(309,219,'A = ACC · B = B','annotation')+label(309,235,'ALU_C '+r.carry+' · OP '+bin(s.op,3),'annotation')+
+ block(431,183,174,44,'ALU_Y → ACC',bin(cpu.acc),!!s.exec)+block(431,239,174,44,'ACC feedback',bin(cpu.acc),!!s.exec)+
+ line('M186 205H214',!!s.exec)+line('M404 204H431',!!s.exec)+
+ block(637,183,246,44,'ACC → RESULT (binary)',bin(cpu.acc),!!s.exec)+
+ block(637,238,120,45,'EEPROM',displayDigits(cpu.acc).text,true)+
+ block(767,238,116,45,'LEDs',stage,!!(s.t0||s.t1||s.exec||s.halted))+
+ label(760,292,'Carry flag '+cpu.carry,'annotation'),
+ 'Four sections A inputs, B fetch and decode, C execute and store, and D output');
 }
 function fetchDiagram(){
  const s=cpu.signals(),pcNext=(cpu.pc+1)&15;
@@ -36,17 +50,20 @@ function fetchDiagram(){
  line('M140 54H183',!!s.t0&&!cpu.manual)+line('M140 54H158V152H183',!!s.exec)+line('M313 54H339V52H360',!!s.t0&&!cpu.manual)+line('M313 111H339V77H360',!!s.t0&&cpu.manual)+line('M480 64H515V54H540',!!s.t0)+line('M660 65H715',!!s.t0)+
  line('M785 90V117H515V76H540',!s.t0)+line('M313 152H340V176H360',!!s.exec)+line('M140 54H151V202H360',!s.exec)+line('M480 189H500V231H74V78',!!s.exec)+
  line('M420 17V31',!!cpu.manual,true)+line('M600 17V32',!!s.t0,true)+line('M420 141V156',!!s.exec,true)+
- block(8,30,132,48,'PC register',bin(cpu.pc),!!s.exec)+block(183,30,130,48,'ROM',bin(cpu.rom[cpu.pc],8),!!s.t0&&!cpu.manual)+block(183,87,130,48,'INSTR',bin(cpu.manualByte,8),!!s.t0&&cpu.manual)+block(183,139,130,42,'Adder + 1',bin(pcNext),!!s.exec)+
- muxBlock(360,31,120,66,'Source MUX','SEL '+Number(cpu.manual),!!s.t0)+muxBlock(540,32,120,66,'IR MUX','T0 '+s.t0,!!s.t0)+block(715,40,140,50,'IR register',bin(cpu.ir,8),!!s.t0)+
- muxBlock(360,156,120,66,'PC MUX','EXEC '+s.exec,!!s.exec)+label(420,13,'MANUAL','annotation')+label(600,13,'T0','annotation')+label(420,135,'EXEC','annotation')+label(659,111,'IR feedback · hold','annotation')+label(248,195,'Old PC','annotation')+label(582,226,'Next PC feedback','annotation'),
+ block(8,30,132,48,'PC register',bin(cpu.pc),!!s.exec)+block(183,30,130,48,'ROM · ROM_DATA',bin(cpu.rom[cpu.pc],8),!!s.t0&&!cpu.manual)+block(183,87,130,48,'INSTR',bin(cpu.manualByte,8),!!s.t0&&cpu.manual)+block(183,139,130,42,'Adder + 1',bin(pcNext),!!s.exec)+
+ muxBlock(360,31,120,66,'Source MUX','MAN '+Number(cpu.manual),!!s.t0)+muxBlock(540,32,120,66,'IR MUX','T0 '+s.t0,!!s.t0)+block(715,40,140,50,'IR register',bin(cpu.ir,8),!!s.t0)+
+ muxBlock(360,156,120,66,'PC MUX','EXEC '+s.exec,!!s.exec)+label(420,13,'MAN tunnel','annotation')+label(600,13,'T0','annotation')+label(420,135,'EXEC','annotation')+label(659,111,'IR tunnel · hold','annotation')+label(248,195,'PC tunnel','annotation')+label(582,226,'NEXT tunnel → PC','annotation'),
  'Fetch unit: PC, ROM, source selector, instruction register, increment and hold paths');
 }
 function decodeDiagram(){
  const s=cpu.signals(),d=decode(cpu.ir);
  return diagram(680,220,
  line('M148 105H205',true)+line('M313 91H355V49H407',!!s.t1)+line('M313 119H355V166H407',!!s.t1)+line('M531 49H570',!!s.t1)+line('M531 166H570',!!s.t1)+
- block(10,80,138,50,'IR register',bin(cpu.ir,8),!!s.t1)+block(205,77,108,56,'Splitter','8 → 4 + 4',!!s.t1)+block(407,24,124,50,'Opcode',bin(d.opcode),!!s.t1)+block(407,141,124,50,'Operand',bin(d.operand),!!s.t1)+block(570,24,103,50,'Control',d.halt?'HALT':names[d.op],!!s.t1)+block(570,141,103,50,'B register',bin(cpu.b),!!s.t1)+label(355,36,'IR[7:4]','annotation')+label(355,187,'IR[3:0]','annotation')+label(621,132,'T1 load','annotation'),
- 'Eight-bit instruction splits into opcode and operand'); 
+ block(10,80,138,50,'IR register',bin(cpu.ir,8),!!s.t1)+block(205,77,108,56,'Splitter','8 → 4 + 4',!!s.t1)+
+ block(407,24,124,50,'OPD · operand',bin(d.operand),!!s.t1)+block(570,24,103,50,'B register',bin(cpu.b),!!s.t1)+
+ block(407,141,124,50,'OPC · opcode',bin(d.opcode),!!s.t1)+block(570,141,103,50,'Control',d.halt?'HALT':names[d.op],!!s.t1)+
+ label(355,36,'IR[3:0]','annotation')+label(355,187,'IR[7:4]','annotation')+label(621,16,'T1 load','annotation'),
+ 'Eight-bit instruction splitter outputs OPD to the operand register and OPC to control');
 }
 function executeDiagram(){
  const s=cpu.signals(),d=decode(cpu.ir),r=alu(cpu.acc,cpu.b,d.op);
@@ -56,7 +73,7 @@ function executeDiagram(){
  block(10,24,132,46,'B register',bin(cpu.b),!!s.exec)+block(10,113,132,48,'ACC · input A',bin(cpu.acc),!!s.exec)+block(218,44,140,58,'ALU · '+names[d.op],bin(r.y),!!s.exec)+
  muxBlock(420,35,120,64,'ACC MUX','EXEC '+s.exec,!!s.exec)+block(610,43,150,48,'ACC register',bin(cpu.acc),!!s.exec)+
  muxBlock(420,145,120,64,'Carry MUX','EXEC '+s.exec,!!s.exec)+block(610,153,150,48,'Carry register',cpu.carry,!!s.exec)+
- label(288,11,'OP '+bin(d.op,3)+' · SUB '+r.sub,'annotation')+label(480,12,'EXEC','annotation')+label(480,137,'EXEC','annotation')+label(381,154,'Cout '+r.carry,'annotation')+label(584,117,'Hold old ACC','annotation')+label(578,211,'Hold carry','annotation')+label(262,226,'ACC feedback → input A','annotation'),
+ label(288,11,'OP '+bin(d.op,3)+' · SUB '+r.sub,'annotation')+label(480,12,'EXEC','annotation')+label(480,137,'EXEC','annotation')+label(381,154,'ALU_C '+r.carry,'annotation')+label(584,117,'Hold old ACC','annotation')+label(578,211,'CAR feedback','annotation')+label(262,226,'ACC tunnel → input A','annotation'),
  'Execution: B and accumulator feed ALU; result and carry MUXs select hold or load on EXEC');
 }
 function aluMuxDiagram(r){
